@@ -780,17 +780,6 @@ static int __f2fs_setxattr(struct inode *inode, int index,
 	if (index == F2FS_XATTR_INDEX_ENCRYPTION &&
 			!strcmp(name, F2FS_XATTR_NAME_ENCRYPTION_CONTEXT))
 		f2fs_set_encrypted_inode(inode);
-	f2fs_mark_inode_dirty_sync(inode, true);
-	if (!error && S_ISDIR(inode->i_mode))
-		f2fs_inode_xattr_set(inode);
-
-same:
-	if (is_inode_flag_set(inode, FI_ACL_MODE)) {
-		inode->i_mode = F2FS_I(inode)->i_acl_mode;
-		inode->i_ctime = current_time(inode);
-		clear_inode_flag(inode, FI_ACL_MODE);
-	}
-
 
 	if (!S_ISDIR(inode->i_mode))
 		goto same;
@@ -803,6 +792,7 @@ same:
 		set_sbi_flag(sbi, SBI_NEED_CP);
 	else
 		f2fs_add_ino_entry(sbi, inode->i_ino, XATTR_DIR_INO);
+	f2fs_inode_xattr_set(inode);
 same:
 	if (is_inode_flag_set(inode, FI_ACL_MODE)) {
 		inode->i_mode = F2FS_I(inode)->i_acl_mode;
