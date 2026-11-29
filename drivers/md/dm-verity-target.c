@@ -546,7 +546,6 @@ static int verity_verify_io(struct dm_verity_io *io)
 				return -EIO;
 			}
 			if (verity_handle_err(v, DM_VERITY_BLOCK_TYPE_DATA,
-					   cur_block))
 					      cur_block))
 				return -EIO;
 		}
@@ -583,7 +582,6 @@ static void verity_end_io(struct bio *bio)
 	struct dm_verity_io *io = bio->bi_private;
 
 	if (bio->bi_status &&
-		(!verity_fec_is_enabled(io->v) || verity_is_system_shutting_down())) {
 	    (!verity_fec_is_enabled(io->v) ||
 	     verity_is_system_shutting_down() ||
 	     (bio->bi_opf & REQ_RAHEAD))) {
