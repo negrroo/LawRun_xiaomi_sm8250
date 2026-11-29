@@ -185,11 +185,6 @@ extern int timer_delete_sync(struct timer_list *timer);
 
 extern struct timer_base timer_base_deferrable;
 
-#ifdef CONFIG_SMP
-  extern int del_timer_sync(struct timer_list *timer);
-#else
-# define del_timer_sync(t)		del_timer(t)
-#endif
 /**
  * del_timer_sync - Delete a pending timer and wait for a running callback
  * @timer:	The timer to be deleted
