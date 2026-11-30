@@ -103,6 +103,9 @@
  * Returns -EINVAL if the control is not known by the V4L2 core, 0 on success.
  */
 
+void v4l2_simplify_fraction(u32 *numerator, u32 *denominator,
+		unsigned int n_terms, unsigned int threshold);
+
 int v4l2_ctrl_query_fill(struct v4l2_queryctrl *qctrl,
 			 s32 min, s32 max, s32 step, s32 def);
 

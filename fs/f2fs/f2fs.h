@@ -2249,6 +2249,10 @@ release_quota:
 __printf(2, 3)
 void f2fs_printk(struct f2fs_sb_info *sbi, const char *fmt, ...);
 
+/* compat for upstream 4.19.325 call sites spliced into the vendor f2fs */
+#define f2fs_msg(sb, level, fmt, ...) \
+	f2fs_printk(F2FS_SB(sb), level fmt, ##__VA_ARGS__)
+
 #define f2fs_err(sbi, fmt, ...)						\
 	f2fs_printk(sbi, KERN_ERR fmt, ##__VA_ARGS__)
 #define f2fs_warn(sbi, fmt, ...)					\
