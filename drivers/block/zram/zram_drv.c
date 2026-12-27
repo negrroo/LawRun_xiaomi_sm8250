@@ -1272,7 +1272,11 @@ static int __zram_bvec_read(struct zram *zram, struct page *page, u32 index,
 	src = zs_map_object(zram->mem_pool, handle, ZS_MM_RO);
 	if (size == PAGE_SIZE) {
 		dst = kmap_atomic(page);
-		memcpy(dst, src, PAGE_SIZE);
+		if (IS_ENABLED(CONFIG_ARM64) &&
+		    IS_ALIGNED((unsigned long)src | (unsigned long)dst, PAGE_SIZE))
+			copy_page(dst, src);
+		else
+			memcpy(dst, src, PAGE_SIZE);
 		kunmap_atomic(dst);
 		ret = 0;
 	} else {
