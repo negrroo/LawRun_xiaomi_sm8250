@@ -593,6 +593,8 @@ static inline bool is_migrate_highatomic(enum migratetype migratetype)
 }
 
 static inline bool is_migrate_highatomic_page(struct page *page)
+extern atomic_long_t kswapd_waiters;
+
 {
 	return get_pageblock_migratetype(page) == MIGRATE_HIGHATOMIC;
 }
