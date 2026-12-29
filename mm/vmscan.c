@@ -1931,18 +1931,16 @@ putback_inactive_pages(struct lruvec *lruvec, struct list_head *page_list)
 		lruvec = mem_cgroup_page_lruvec(page, pgdat);
 
 		SetPageLRU(page);
-		lru = page_lru(page);
 		add_page_to_lru_list(page, lruvec);
 
-		if (is_active_lru(lru)) {
-			int file = is_file_lru(lru);
+		if (PageActive(page)) {
+			int file = page_is_file_cache(page);
 			int numpages = hpage_nr_pages(page);
 			reclaim_stat->recent_rotated[file] += numpages;
 		}
 		if (put_page_testzero(page)) {
-			__ClearPageLRU(page);
-			__ClearPageActive(page);
 			del_page_from_lru_list(page, lruvec);
+			__clear_page_lru_flags(page);
 
 			if (unlikely(PageCompound(page))) {
 				spin_unlock_irq(&pgdat->lru_lock);
@@ -2130,9 +2128,8 @@ static unsigned move_active_pages_to_lru(struct lruvec *lruvec,
 		list_move(&page->lru, &lruvec->lists[lru]);
 
 		if (put_page_testzero(page)) {
-			__ClearPageLRU(page);
-			__ClearPageActive(page);
 			del_page_from_lru_list(page, lruvec);
+			__clear_page_lru_flags(page);
 
 			if (unlikely(PageCompound(page))) {
 				spin_unlock_irq(&pgdat->lru_lock);
@@ -2974,9 +2971,8 @@ static bool should_skip_mm(struct mm_struct *mm, struct mm_walk_args *args)
 			       get_mm_counter(mm, MM_SHMEMPAGES);
 	}
 
-	pgtables = PTRS_PER_PTE * sizeof(pte_t) * atomic_long_read(&mm->nr_ptes);
-	pgtables += PTRS_PER_PMD * sizeof(pmd_t) * mm_nr_pmds(mm);\
-
+	pgtables = atomic_long_read(&mm->pgtables_bytes);
+	
 	/* leave the legwork to the rmap if mappings are too sparse */
 	if (size < max(SWAP_CLUSTER_MAX, pgtables / PAGE_SIZE))
 		return true;
@@ -3844,7 +3840,7 @@ static bool walk_mm_list(struct lruvec *lruvec, unsigned long max_seq,
 	if (wq_has_sleeper(&mm_list->nodes[nid].wait))
 		wake_up_all(&mm_list->nodes[nid].wait);
 
-	wakeup_flusher_threads(0, WB_REASON_VMSCAN);
+	wakeup_flusher_threads(WB_REASON_VMSCAN);
 
 	return true;
 }
@@ -6601,8 +6597,8 @@ void wakeup_kswapd(struct zone *zone, gfp_t gfp_flags, int order,
 	curr_idx = READ_ONCE(pgdat->kswapd_classzone_idx);
 
 	if (curr_idx == MAX_NR_ZONES || curr_idx < classzone_idx)
-		lru_gen_stop_kswapd(nid);
-		WRITE_ONCE(pgdat->kswapd_classzone_idx, classzone_idx);
+		lru_gen_stop_kswapd(pgdat->node_id);
+	WRITE_ONCE(pgdat->kswapd_classzone_idx, classzone_idx);
 
 	if (READ_ONCE(pgdat->kswapd_order) < order)
 		WRITE_ONCE(pgdat->kswapd_order, order);
