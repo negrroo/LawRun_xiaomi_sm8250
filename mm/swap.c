@@ -306,6 +306,9 @@ static bool need_activate_page_drain(int cpu)
 
 void activate_page(struct page *page)
 {
+	if (lru_gen_enabled())
+		return;
+
 	page = compound_head(page);
 	if (PageLRU(page) && !PageActive(page) && !PageUnevictable(page)) {
 		struct pagevec *pvec = &get_cpu_var(activate_page_pvecs);
@@ -375,6 +378,11 @@ void mark_page_accessed(struct page *page)
 	page = compound_head(page);
 	if (!PageActive(page) && !PageUnevictable(page) &&
 			PageReferenced(page)) {
+		if (lru_gen_enabled()) {
+			page_inc_usage(page);
+			goto done;
+		}
+
 
 		/*
 		 * If the page is on the LRU, queue it for activation via
@@ -392,6 +400,7 @@ void mark_page_accessed(struct page *page)
 	} else if (!PageReferenced(page)) {
 		SetPageReferenced(page);
 	}
+done:
 	if (page_is_idle(page))
 		clear_page_idle(page);
 }
@@ -400,6 +409,10 @@ EXPORT_SYMBOL(mark_page_accessed);
 static void __lru_cache_add(struct page *page)
 {
 	struct pagevec *pvec = &get_cpu_var(lru_add_pvec);
+
+	if (lru_gen_enabled() && !PageActive(page) && !PageUnevictable(page) &&
+	    task_in_user_fault() && !(current->flags & PF_MEMALLOC))
+		SetPageActive(page);
 
 	get_page(page);
 	if (!pagevec_add(pvec, page) || PageCompound(page))
