@@ -5991,6 +5991,24 @@ exit:
 		return MEMCG_PROT_NONE;
 }
 
+bool mem_cgroup_low(struct mem_cgroup *root, struct mem_cgroup *memcg)
+{
+	if (mem_cgroup_disabled())
+		return false;
+
+	if (!root)
+		root = root_mem_cgroup;
+	if (memcg == root)
+		return false;
+
+	for (; memcg != root; memcg = parent_mem_cgroup(memcg)) {
+		if (page_counter_read(&memcg->memory) >= READ_ONCE(memcg->memory.low))
+			return false;
+	}
+
+	return true;
+}
+
 /**
  * mem_cgroup_try_charge - try charging a page
  * @page: page to charge

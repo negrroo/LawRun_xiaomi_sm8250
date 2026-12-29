@@ -402,6 +402,7 @@ bool task_in_mem_cgroup(struct task_struct *task, struct mem_cgroup *memcg);
 struct mem_cgroup *mem_cgroup_from_task(struct task_struct *p);
 
 struct mem_cgroup *get_mem_cgroup_from_mm(struct mm_struct *mm);
+bool mem_cgroup_low(struct mem_cgroup *root, struct mem_cgroup *memcg);
 
 struct mem_cgroup *get_mem_cgroup_from_page(struct page *page);
 

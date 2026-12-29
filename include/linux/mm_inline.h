@@ -312,6 +312,13 @@ static inline void page_inc_usage(struct page *page)
 
 #endif /* CONFIG_LRU_GEN */
 
+static __always_inline enum lru_list page_lru_base_type(struct page *page)
+{
+	if (page_is_file_cache(page))
+		return LRU_INACTIVE_FILE;
+	return LRU_INACTIVE_ANON;
+}
+
 static __always_inline void add_page_to_lru_list(struct page *page,
 				struct lruvec *lruvec)
 {
