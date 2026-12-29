@@ -519,14 +519,6 @@ struct mm_struct {
 #endif
 	} __randomize_layout;
 
-	/*
-	 * The mm_cpumask needs to be at the end of mm_struct, because it
-	 * is dynamically sized based on nr_cpu_ids.
-	 */
-	unsigned long cpu_bitmap[];
-};
-
-extern struct mm_struct init_mm;
 #ifdef CONFIG_LRU_GEN
 	struct {
 		/* the node of a global or per-memcg mm_struct list */
@@ -543,6 +535,15 @@ extern struct mm_struct init_mm;
 #endif
 	} lrugen;
 #endif
+
+	/*
+	 * The mm_cpumask needs to be at the end of mm_struct, because it
+	 * is dynamically sized based on nr_cpu_ids.
+	 */
+	unsigned long cpu_bitmap[];
+};
+
+extern struct mm_struct init_mm;
 
 /* Pointer magic because the dynamic array size confuses some compilers. */
 static inline void mm_init_cpumask(struct mm_struct *mm)
