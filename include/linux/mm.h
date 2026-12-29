@@ -1572,14 +1572,6 @@ static inline bool can_reuse_spf_vma(struct vm_area_struct *vma,
 extern int fixup_user_fault(struct task_struct *tsk, struct mm_struct *mm,
 			    unsigned long address, unsigned int fault_flags,
 			    bool *unlocked);
-void unmap_mapping_page(struct page *page);
-void unmap_mapping_pages(struct address_space *mapping,
-		pgoff_t start, pgoff_t nr, bool even_cows);
-void unmap_mapping_range(struct address_space *mapping,
-		loff_t const holebegin, loff_t const holelen, int even_cows);
-#else
-static inline vm_fault_t handle_mm_fault(struct vm_area_struct *vma,
-
 static inline void task_enter_user_fault(void)
 {
 	WARN_ON(current->in_user_fault);
@@ -1596,6 +1588,14 @@ static inline bool task_in_user_fault(void)
 {
 	return current->in_user_fault;
 }
+void unmap_mapping_page(struct page *page);
+void unmap_mapping_pages(struct address_space *mapping,
+		pgoff_t start, pgoff_t nr, bool even_cows);
+void unmap_mapping_range(struct address_space *mapping,
+		loff_t const holebegin, loff_t const holelen, int even_cows);
+#else
+static inline vm_fault_t handle_mm_fault(struct vm_area_struct *vma,
+
 		unsigned long address, unsigned int flags)
 {
 	/* should never happen if there's no MMU */
