@@ -1,0 +1,73 @@
+name: TEST build sm8250 APOLLO (dtbo + installer) - NOT a release
+on:
+  push:
+    branches: [apollo/test-1jan]
+  workflow_dispatch:
+env:
+  VER: '06.0-APOLLO-TEST'
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - name: KernelSU (drivers/kernelsu -> ../KernelSU/kernel)
+        run: |
+          rm -f KernelSU
+          git clone --depth 1 -b next https://github.com/negrroo/KernelSU-Next KernelSU
+          echo 'ccflags-y += -std=gnu99' >> KernelSU/kernel/Makefile
+          test -f drivers/kernelsu/Kconfig && echo symlink-ok
+      - name: Toolchain
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y clang-14 lld-14 llvm-14 gcc-aarch64-linux-gnu gcc-arm-linux-gnueabi bc bison flex libssl-dev libelf-dev zip python3 python2 ccache jq unzip
+          if ! command -v python2 >/dev/null; then sudo ln -sf "$(command -v python3)" /usr/local/bin/python2; fi
+          python2 -V || true
+      - name: Build (LawRun_defconfig + apollo boot keys, Image.gz, kona dtbs, dtbo.img)
+        run: |
+          export ARCH=arm64 SUBARCH=arm64 KBUILD_BUILD_USER=negrroo KBUILD_BUILD_HOST=lawrun
+          M="make O=out ARCH=arm64 CC=clang-14 LD=ld.lld-14 AR=llvm-ar-14 NM=llvm-nm-14 OBJCOPY=llvm-objcopy-14 OBJDUMP=llvm-objdump-14 STRIP=llvm-strip-14 CROSS_COMPILE=aarch64-linux-gnu- CROSS_COMPILE_ARM32=arm-linux-gnueabi-"
+          $M LawRun_defconfig
+          scripts/config --file out/.config -d CC_WERROR
+          scripts/config --file out/.config -e EROFS_FS -e EROFS_FS_XATTR -e EROFS_FS_POSIX_ACL -e EROFS_FS_SECURITY -e EROFS_FS_ZIP -e HW_RANDOM -e HW_RANDOM_MSM_LEGACY -e UNICODE -e JUMP_LABEL -e POWER_AVS -e MSM_PERFORMANCE
+          yes '' | $M oldconfig
+          grep -E '^CONFIG_(EROFS_FS|EROFS_FS_XATTR|HW_RANDOM|HW_RANDOM_MSM_LEGACY|UNICODE|JUMP_LABEL|POWER_AVS|MSM_PERFORMANCE|BOARD_APOLLO|BUILD_ARM64_DT_OVERLAY)=' out/.config | sort | tee apollo-keys.txt
+          $M -j$(nproc) KCFLAGS='-w -Wno-error' Image.gz vendor/qcom/kona.dtb vendor/qcom/kona-v2.dtb vendor/qcom/kona-v2.1.dtb dtbo.img 2>&1 | tee build.log; test ${PIPESTATUS[0]} -eq 0
+          ls -la out/arch/arm64/boot/Image.gz out/arch/arm64/boot/dtbo.img out/arch/arm64/boot/dts/vendor/qcom/kona.dtb out/arch/arm64/boot/dts/vendor/qcom/kona-v2.dtb out/arch/arm64/boot/dts/vendor/qcom/kona-v2.1.dtb
+          sha256sum out/arch/arm64/boot/Image.gz out/arch/arm64/boot/dtbo.img | tee apollo-hashes.txt
+      - name: Package as an apollo-only TEST zip from his installer
+        run: |
+          set -e
+          URL=$(python3 ci/template-url.py)
+          curl -sL -o template.zip "$URL"
+          mkdir pkg
+          cd pkg
+          unzip -q ../template.zip
+          cat ../out/arch/arm64/boot/Image.gz \
+              ../out/arch/arm64/boot/dts/vendor/qcom/kona.dtb \
+              ../out/arch/arm64/boot/dts/vendor/qcom/kona-v2.dtb \
+              ../out/arch/arm64/boot/dts/vendor/qcom/kona-v2.1.dtb > LawRun-Kernel/kernel/Old/Image.gz-dtb
+          cp ../out/arch/arm64/boot/dtbo.img LawRun-Kernel/kernel/Old/dtbo.img
+          echo "v${VER} | APOLLO TEST-Build upstream-4.19.325 | Universal | $(date +%Y-%m-%d)" > version
+          python3 ../ci/patch-apollo-installer.py .
+          grep -n 'device.name1=\|device.name2=\|is_slot_device=' anykernel.sh
+          grep -n 'dtbo.img' LawRun-Kernel/Setup/LawRun.sh
+          grep -n -A6 'magisk_present" = true' LawRun-Kernel/Setup/FinalInstallation.sh | tail -8
+          NAME=TEST-LawRun-8250-${VER}-apollo.zip
+          zip -qr9 ../$NAME . -x '.git*'
+          cd ..
+          ls -la $NAME
+          sha256sum $NAME | tee apollo-zip-hash.txt
+          unzip -l $NAME | grep -E 'Image.gz-dtb|dtbo.img|version$' | head
+          mkdir -p outpkg && mv $NAME outpkg/
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: TEST-LawRun-8250-APOLLO
+          path: |
+            outpkg/*.zip
+            build.log
+            apollo-keys.txt
+            apollo-hashes.txt
+            apollo-zip-hash.txt
