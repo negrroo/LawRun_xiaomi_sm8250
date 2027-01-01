@@ -48,7 +48,10 @@ jobs:
               ../out/arch/arm64/boot/dts/vendor/qcom/kona.dtb \
               ../out/arch/arm64/boot/dts/vendor/qcom/kona-v2.dtb \
               ../out/arch/arm64/boot/dts/vendor/qcom/kona-v2.1.dtb > LawRun-Kernel/kernel/Old/Image.gz-dtb
-          cp ../out/arch/arm64/boot/dtbo.img LawRun-Kernel/kernel/Old/dtbo.img
+          # single-entry apollo dtbo image: the all-boards one is 5.3 MB across 14 overlays
+          python3 ../ci/make-apollo-dtbo.py ../out/arch/arm64/boot/dtbo.img ../apollo-dtbo.img
+          cp ../apollo-dtbo.img LawRun-Kernel/kernel/Old/dtbo.img
+          ls -l LawRun-Kernel/kernel/Old/dtbo.img
           echo "v${VER} | APOLLO TEST-Build upstream-4.19.325 | Universal | $(date +%Y-%m-%d)" > version
           python3 ../ci/patch-apollo-installer.py .
           grep -n 'device.name1=\|device.name2=\|is_slot_device=' anykernel.sh
